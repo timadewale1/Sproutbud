@@ -16,6 +16,15 @@ whenDbReady(()=>{
     })[char]);
   }
 
+  function slugify(value){
+    return String(value || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
   async function createCoverFromPdf(file){
     if(!window.pdfjsLib){
       throw new Error('PDF cover generator is unavailable');
@@ -54,7 +63,8 @@ whenDbReady(()=>{
       docs.forEach(doc=>{
         const d = doc.data();
         const row = document.createElement('div'); row.className='p-3 border rounded';
-        const readerUrl = d.fileUrl ? `/read-pdf.html?file=${encodeURIComponent(d.fileUrl)}` : '#';
+        const publicationSlug = d.slug || slugify(d.title);
+        const readerUrl = d.fileUrl && publicationSlug ? `/${publicationSlug}` : '#';
         const cover = d.coverUrl
           ? `<img src="${escapeHtml(d.coverUrl)}" alt="" style="width:48px;height:60px;object-fit:contain;border-radius:6px;background:#f3f4f6;">`
           : `<span style="width:48px;height:60px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#f3f4f6;">PDF</span>`;
@@ -81,7 +91,7 @@ whenDbReady(()=>{
       status.textContent = 'Uploading...';
       try{
         const owner = (auth && auth.currentUser) ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : null;
-        const meta = { title, year, type, owner, authorName };
+        const meta = { title, year, type, owner, authorName, slug: slugify(title) };
         if(fileInput && fileInput.files && fileInput.files[0]){
           const pdf = fileInput.files[0];
           const cover = await createCoverFromPdf(pdf);

@@ -170,6 +170,15 @@
                 return value || 'Other';
             }
 
+            function slugify(value){
+                return String(value || '')
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '');
+            }
+
             function renderPublications(selectedType){
                 const visible = selectedType === 'All'
                     ? publications
@@ -183,9 +192,8 @@
                 container.innerHTML = '';
                 visible.forEach(({ data: d })=>{
                     const type = normalizeType(d.type);
-                    const readerUrl = d.fileUrl
-                        ? `/read-pdf.html?file=${encodeURIComponent(d.fileUrl)}`
-                        : '';
+                    const publicationSlug = d.slug || slugify(d.title);
+                    const readerUrl = d.fileUrl && publicationSlug ? `/${publicationSlug}` : '';
                     const cover = d.coverUrl
                         ? `<img src="${escapeHtml(d.coverUrl)}" alt="Cover of ${escapeHtml(d.title || 'publication')}" class="w-full h-full object-contain">`
                         : `<i data-feather="file-text" class="text-sprout-green w-12 h-12"></i>`;

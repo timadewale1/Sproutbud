@@ -10,6 +10,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/Media/Logo/IMG_2381.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/Media/Logo/IMG_2381.png">
   <link rel="apple-touch-icon" href="/Media/Logo/IMG_2381.png">
+  <script src="firebase.js"></script>
 </head>
 <body class="font-body bg-sprout-green-50">
   <custom-navbar></custom-navbar>
@@ -29,16 +30,75 @@
   </div>
 
   <script>
-    const params = new URLSearchParams(location.search);
-    const file = params.get('file');
-    if(file){
-      const url = file;
-      document.getElementById('pdfFrame').src = url;
-      const dl = document.getElementById('downloadLink'); dl.href = url; dl.setAttribute('download','');
-    } else {
-      document.getElementById('pdfFrame').src = '';
-      document.getElementById('downloadLink').style.display='none';
-    }
+    (async function(){
+      const params = new URLSearchParams(location.search);
+      const publicationSlug = params.get('publication');
+      const legacyFile = params.get('file');
+      const frame = document.getElementById('pdfFrame');
+      const downloadLink = document.getElementById('downloadLink');
+      const heading = document.querySelector('h1');
+
+      function slugify(value){
+        return String(value || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+
+      function showPdf(url, title){
+        frame.src = url;
+        downloadLink.href = url;
+        downloadLink.setAttribute('download', '');
+        if(title) {
+          heading.textContent = title;
+          document.title = `${title} - SproutBud`;
+        }
+      }
+
+      if(legacyFile){
+        showPdf(legacyFile);
+        return;
+      }
+
+      if(!publicationSlug){
+        downloadLink.style.display = 'none';
+        heading.textContent = 'Publication not found';
+        return;
+      }
+
+      const waitForDb = () => new Promise(resolve => {
+        const interval = setInterval(() => {
+          if(window.db){
+            clearInterval(interval);
+            resolve();
+          }
+        }, 100);
+      });
+
+      try{
+        await waitForDb();
+        const snap = await db.collection('publications').get();
+        const match = snap.docs.find(doc => {
+          const data = doc.data();
+          return (data.slug || slugify(data.title)) === publicationSlug;
+        });
+
+        if(!match || !match.data().fileUrl){
+          downloadLink.style.display = 'none';
+          heading.textContent = 'Publication not found';
+          return;
+        }
+
+        const data = match.data();
+        showPdf(data.fileUrl, data.title);
+      }catch(error){
+        console.error(error);
+        downloadLink.style.display = 'none';
+        heading.textContent = 'Could not load publication';
+      }
+    })();
   </script>
 
   <script src="components/navbar.js"></script>
