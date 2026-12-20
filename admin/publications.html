@@ -12,6 +12,7 @@
   <script src="/firebase.js"></script>
   <script src="/components/navbar.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 </head>
 <body class="admin">
   <div class="admin-shell">
@@ -50,20 +51,15 @@
             <div class="input-icon"><i style="visibility:hidden"></i><input id="pub-year" placeholder="Year (e.g. 2025)"></div>
           </div>
           <div>
+            <label for="pub-author" class="block mb-2">Author name</label>
+            <div class="input-icon"><i style="visibility:hidden"></i><input id="pub-author" placeholder="Author name" required></div>
+          </div>
+          <div>
             <label for="pub-type" class="block mb-2">Type</label>
             <div class="input-icon"><i style="visibility:hidden"></i><input id="pub-type" placeholder="Type (Report / Case Study)"></div>
           </div>
           <div class="file-upload">
-            <input id="pub-cover" type="file" accept="image/*">
-            <label for="pub-cover">
-              <i data-feather="image"></i>
-              <span>Upload cover image</span>
-              <small>PNG, JPG — optional</small>
-            </label>
-          </div>
-          
-          <div class="file-upload">
-            <input id="pub-file" type="file" accept="application/pdf">
+            <input id="pub-file" type="file" accept="application/pdf" required>
             <label for="pub-file">
               <i data-feather="file-text"></i>
               <span>Upload PDF</span>

@@ -6,6 +6,31 @@ whenDbReady(()=>{
   const listEl = document.getElementById('publications-list');
   const status = document.getElementById('pub-status');
 
+  async function createCoverFromPdf(file){
+    if(!window.pdfjsLib){
+      throw new Error('PDF cover generator is unavailable');
+    }
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const page = await pdf.getPage(1);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const scale = Math.min(1.5, 1200 / baseViewport.width);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    const blob = await new Promise((resolve, reject)=>{
+      canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not create cover image')), 'image/png');
+    });
+
+    return new File([blob], `${file.name.replace(/\.pdf$/i, '')}-cover.png`, { type: 'image/png' });
+  }
+
   async function loadPubs(){
     listEl.innerHTML = 'Loading...';
     try{
@@ -27,28 +52,20 @@ whenDbReady(()=>{
       const title = document.getElementById('pub-title').value.trim();
       const year = document.getElementById('pub-year').value.trim();
       const type = document.getElementById('pub-type').value.trim();
-      const coverInput = document.getElementById('pub-cover');
+      const authorName = document.getElementById('pub-author').value.trim();
       const fileInput = document.getElementById('pub-file');
       if(!title){ status.textContent = 'Title required'; return; }
+      if(!authorName){ status.textContent = 'Author name required'; return; }
       status.textContent = 'Uploading...';
       try{
         const owner = (auth && auth.currentUser) ? { uid: auth.currentUser.uid, email: auth.currentUser.email } : null;
-        let authorName = 'Admin';
-        if(owner && owner.uid){
-          try{
-            const adminDoc = await db.collection('admins').doc(owner.uid).get();
-            if(adminDoc.exists) authorName = adminDoc.data().name || owner.email || 'Admin';
-          }catch(e){ console.warn('Could not fetch admin name', e); }
-        }
         const meta = { title, year, type, owner, authorName };
-        if(coverInput && coverInput.files && coverInput.files[0]){
-          const f = coverInput.files[0];
-          const path = `publications/covers/${Date.now()}_${f.name}`;
-          const url = await uploadFile(path, f, ()=>{});
-          meta.coverUrl = url; meta.coverPath = path;
-        }
         if(fileInput && fileInput.files && fileInput.files[0]){
           const pdf = fileInput.files[0];
+          const cover = await createCoverFromPdf(pdf);
+          const coverPath = `publications/covers/${Date.now()}_${cover.name}`;
+          meta.coverUrl = await uploadFile(coverPath, cover, ()=>{});
+          meta.coverPath = coverPath;
           const r = await uploadPublicationFile(pdf, ()=>{});
           meta.fileUrl = r.url; meta.filePath = r.path;
         }
