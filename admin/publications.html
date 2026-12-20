@@ -56,7 +56,17 @@
           </div>
           <div>
             <label for="pub-type" class="block mb-2">Type</label>
-            <div class="input-icon"><i style="visibility:hidden"></i><input id="pub-type" placeholder="Type (Report / Case Study)"></div>
+            <div class="input-icon">
+              <i style="visibility:hidden"></i>
+              <select id="pub-type" required>
+                <option value="">Select publication type</option>
+                <option value="Reports">Reports</option>
+                <option value="Case Studies">Case Studies</option>
+                <option value="Policy Briefs">Policy Briefs</option>
+                <option value="Journal Articles">Journal Articles</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
           </div>
           <div class="file-upload">
             <input id="pub-file" type="file" accept="application/pdf" required>

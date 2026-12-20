@@ -6,6 +6,16 @@ whenDbReady(()=>{
   const listEl = document.getElementById('publications-list');
   const status = document.getElementById('pub-status');
 
+  function escapeHtml(value){
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    })[char]);
+  }
+
   async function createCoverFromPdf(file){
     if(!window.pdfjsLib){
       throw new Error('PDF cover generator is unavailable');
@@ -34,12 +44,24 @@ whenDbReady(()=>{
   async function loadPubs(){
     listEl.innerHTML = 'Loading...';
     try{
-      const snap = await db.collection('publications').orderBy('createdAt','desc').get();
+      const snap = await db.collection('publications').get();
+      const docs = snap.docs.sort((a,b)=>{
+        const aTime = a.data().createdAt?.toMillis?.() || 0;
+        const bTime = b.data().createdAt?.toMillis?.() || 0;
+        return bTime - aTime;
+      });
       listEl.innerHTML = '';
-      snap.forEach(doc=>{
+      docs.forEach(doc=>{
         const d = doc.data();
         const row = document.createElement('div'); row.className='p-3 border rounded';
-        row.innerHTML = `<div class="flex justify-between"><div><div class="font-semibold">${d.title||'Untitled'}</div><div class="text-sm text-gray-600">${d.year||''} • ${d.type||''}</div></div><div class="flex gap-2"><a class="btn btn-outline" href="${d.fileUrl||'#'}" target="_blank">Open</a><button class="btn btn-outline" data-id="${doc.id}" data-act="delete">Delete</button></div></div>`;
+        const readerUrl = d.fileUrl ? `/read-pdf.html?file=${encodeURIComponent(d.fileUrl)}` : '#';
+        const cover = d.coverUrl
+          ? `<img src="${escapeHtml(d.coverUrl)}" alt="" style="width:48px;height:60px;object-fit:contain;border-radius:6px;background:#f3f4f6;">`
+          : `<span style="width:48px;height:60px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#f3f4f6;">PDF</span>`;
+        const readAction = d.fileUrl
+          ? `<a class="btn btn-outline" href="${escapeHtml(readerUrl)}" target="_blank">Read</a>`
+          : '<span class="text-sm text-gray-500">PDF unavailable</span>';
+        row.innerHTML = `<div class="flex justify-between items-center gap-3"><div class="flex items-center gap-3">${cover}<div><div class="font-semibold">${escapeHtml(d.title||'Untitled')}</div><div class="text-sm text-gray-600">${escapeHtml(d.authorName||'')} • ${escapeHtml(d.year||'')} • ${escapeHtml(d.type||'')}</div><div class="text-sm text-green-600">${d.fileUrl ? 'PDF uploaded' : 'PDF unavailable'}</div></div></div><div class="flex gap-2">${readAction}<button class="btn btn-outline" data-id="${escapeHtml(doc.id)}" data-act="delete">Delete</button></div></div>`;
         listEl.appendChild(row);
       });
       if(listEl.innerHTML==='') listEl.innerHTML = '<div class="text-gray-600">No publications yet.</div>';
@@ -71,7 +93,9 @@ whenDbReady(()=>{
         }
         const id = await createPublication(meta);
         status.textContent = 'Uploaded — '+id;
-        form.reset(); setTimeout(()=> status.textContent='',1500); loadPubs();
+        form.reset();
+        await loadPubs();
+        setTimeout(()=> status.textContent='',1500);
       }catch(err){ status.textContent = 'Error: '+(err.message||err); }
     });
   }

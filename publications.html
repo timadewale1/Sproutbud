@@ -58,16 +58,17 @@
     <!-- Publications List -->
     <section class="py-16 px-6">
         <div class="max-w-6xl mx-auto">
-            <div class="flex items-center justify-between mb-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
                 <h2 class="text-2xl font-heading font-bold text-sprout-deep">All Publications</h2>
                 <div class="flex gap-3 items-center">
                     <label class="text-gray-600">Filter:</label>
-                    <select class="border rounded px-3 py-2">
-                        <option>All</option>
-                        <option>Reports</option>
-                        <option>Case Studies</option>
-                        <option>Policy Briefs</option>
-                        <option>Journal Articles</option>
+                    <select id="publication-filter" class="border rounded px-3 py-2">
+                        <option value="All">All</option>
+                        <option value="Reports">Reports</option>
+                        <option value="Case Studies">Case Studies</option>
+                        <option value="Policy Briefs">Policy Briefs</option>
+                        <option value="Journal Articles">Journal Articles</option>
+                        <option value="Other">Other</option>
                     </select>
                 </div>
             </div>
@@ -147,34 +148,82 @@
             const waitFor = () => new Promise(res=>{ const i = setInterval(()=>{ if(window.db){ clearInterval(i); res(); } },100); });
             await waitFor();
             const container = document.getElementById('publications-grid');
-            try{
-                const snap = await db.collection('publications').orderBy('createdAt','desc').get();
-                if(snap.empty) { container.innerHTML = '<p class="text-gray-600">No publications yet.</p>'; return; }
+            const filter = document.getElementById('publication-filter');
+            let publications = [];
+
+            function escapeHtml(value){
+                return String(value ?? '').replace(/[&<>"']/g, char => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                })[char]);
+            }
+
+            function normalizeType(type){
+                const value = String(type || '').trim();
+                if(/report/i.test(value)) return 'Reports';
+                if(/case stud/i.test(value)) return 'Case Studies';
+                if(/policy brief/i.test(value)) return 'Policy Briefs';
+                if(/journal article/i.test(value)) return 'Journal Articles';
+                return value || 'Other';
+            }
+
+            function renderPublications(selectedType){
+                const visible = selectedType === 'All'
+                    ? publications
+                    : publications.filter(item => normalizeType(item.data.type) === selectedType);
+
+                if(!visible.length){
+                    container.innerHTML = '<p class="text-gray-600">No publications match this filter.</p>';
+                    return;
+                }
+
                 container.innerHTML = '';
-                snap.forEach(doc=>{
-                    const d = doc.data();
-                    const el = document.createElement('article'); el.className = 'bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition duration-300';
+                visible.forEach(({ data: d })=>{
+                    const type = normalizeType(d.type);
+                    const readerUrl = d.fileUrl
+                        ? `/read-pdf.html?file=${encodeURIComponent(d.fileUrl)}`
+                        : '';
+                    const cover = d.coverUrl
+                        ? `<img src="${escapeHtml(d.coverUrl)}" alt="Cover of ${escapeHtml(d.title || 'publication')}" class="w-full h-full object-contain">`
+                        : `<i data-feather="file-text" class="text-sprout-green w-12 h-12"></i>`;
+                    const summary = d.summary || d.description;
+                    const el = document.createElement('article');
+                    el.className = 'bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition duration-300';
                     el.innerHTML = `
-                        <div class="flex items-start gap-4">
-                            <div class="w-16 h-16 rounded-full bg-sprout-green-100 flex items-center justify-center overflow-hidden">
-                                ${d.coverUrl? `<img src="${d.coverUrl}" class="w-full h-full object-cover">` : `<i data-feather="file-text" class="text-sprout-green w-6 h-6"></i>`}
+                        <div class="w-full bg-sprout-green-50 flex items-center justify-center" style="aspect-ratio:4/5;">
+                            ${cover}
+                        </div>
+                        <div class="p-6">
+                            <div class="flex items-center justify-between gap-3 mb-3">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-sprout-green">${escapeHtml(type)}</span>
+                                ${d.year ? `<span class="text-sm text-gray-500">${escapeHtml(d.year)}</span>` : ''}
                             </div>
-                            <div>
-                                <h3 class="text-lg font-heading font-bold text-sprout-deep mb-1">${d.title||'Untitled'}</h3>
-                                <p class="text-sm text-gray-600 mb-3">${d.summary||d.description||''}</p>
-                                <div class="flex items-center gap-4 text-sm">
-                                    ${d.fileUrl? `<a href="${d.fileUrl}" class="text-sprout-green font-medium hover:underline" target="_blank">Download PDF</a>` : ''}
-                                    <span class="text-gray-400">•</span>
-                                    <span class="text-gray-500">By ${d.authorName || 'Admin'}</span>
-                                    <span class="text-gray-400">•</span>
-                                    <span class="text-gray-500">${d.year||''}</span>
-                                </div>
-                            </div>
+                            <h3 class="text-xl font-heading font-bold text-sprout-deep mb-2">${escapeHtml(d.title || 'Untitled')}</h3>
+                            ${summary ? `<p class="text-sm text-gray-600 leading-relaxed mb-4">${escapeHtml(summary)}</p>` : ''}
+                            <p class="text-sm text-gray-500 mb-5">By <span class="font-medium text-sprout-deep">${escapeHtml(d.authorName || 'Admin')}</span></p>
+                            ${readerUrl ? `<a href="${escapeHtml(readerUrl)}" class="inline-flex items-center gap-2 text-sprout-green font-semibold hover:underline">Read <i data-feather="book-open" class="w-4 h-4"></i></a>` : '<span class="text-sm text-gray-400">PDF unavailable</span>'}
                         </div>
                     `;
                     container.appendChild(el);
                 });
                 feather.replace();
+            }
+
+            try{
+                const snap = await db.collection('publications').get();
+                publications = snap.docs
+                    .map(doc => ({ id: doc.id, data: doc.data() }))
+                    .sort((a,b)=>{
+                        const aTime = a.data.createdAt?.toMillis?.() || 0;
+                        const bTime = b.data.createdAt?.toMillis?.() || 0;
+                        return bTime - aTime;
+                    });
+                if(!publications.length) { container.innerHTML = '<p class="text-gray-600">No publications yet.</p>'; return; }
+                renderPublications('All');
+                filter.addEventListener('change', () => renderPublications(filter.value));
             }catch(e){ console.error(e); }
         })();
     </script>
