@@ -193,7 +193,9 @@
                 visible.forEach(({ data: d })=>{
                     const type = normalizeType(d.type);
                     const publicationSlug = d.slug || slugify(d.title);
-                    const readerUrl = d.fileUrl && publicationSlug ? `/${publicationSlug}` : '';
+                    const readerUrl = d.fileUrl && publicationSlug
+                        ? `/read-pdf.html?publication=${encodeURIComponent(publicationSlug)}`
+                        : '';
                     const cover = d.coverUrl
                         ? `<img src="${escapeHtml(d.coverUrl)}" alt="Cover of ${escapeHtml(d.title || 'publication')}" class="w-full h-full object-contain">`
                         : `<i data-feather="file-text" class="text-sprout-green w-12 h-12"></i>`;

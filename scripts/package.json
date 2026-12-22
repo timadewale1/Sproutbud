@@ -4,7 +4,8 @@
   "description": "Helper scripts for importing publications into Firebase",
   "main": "import_publications.js",
   "scripts": {
-    "import:publications": "node import_publications.js ./Media/publications"
+    "import:publications": "node import_publications.js ./Media/publications",
+    "backfill:publication-slugs": "node backfill_publication_slugs.js"
   },
   "dependencies": {
     "body-parser": "^2.2.1",

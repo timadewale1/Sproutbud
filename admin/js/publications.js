@@ -64,7 +64,9 @@ whenDbReady(()=>{
         const d = doc.data();
         const row = document.createElement('div'); row.className='p-3 border rounded';
         const publicationSlug = d.slug || slugify(d.title);
-        const readerUrl = d.fileUrl && publicationSlug ? `/${publicationSlug}` : '#';
+        const readerUrl = d.fileUrl && publicationSlug
+          ? `/read-pdf.html?publication=${encodeURIComponent(publicationSlug)}`
+          : '#';
         const cover = d.coverUrl
           ? `<img src="${escapeHtml(d.coverUrl)}" alt="" style="width:48px;height:60px;object-fit:contain;border-radius:6px;background:#f3f4f6;">`
           : `<span style="width:48px;height:60px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#f3f4f6;">PDF</span>`;
